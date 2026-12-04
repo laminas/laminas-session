@@ -366,6 +366,7 @@ final class SessionManagerTest extends TestCase
     }
 
     #[RunInSeparateProcess]
+    #[IgnoreDeprecations]
     public function testDestroyEndsTheActiveSession(): void
     {
         $this->manager = new SessionManager();
