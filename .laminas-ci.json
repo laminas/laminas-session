@@ -1,7 +1,4 @@
 {
-    "extensions": [
-        "xdebug"
-    ],
     "ignore_php_platform_requirements": {
         "8.6": true
     },

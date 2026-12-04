@@ -38,7 +38,6 @@
         "psr/simple-cache": "^3.0"
     },
     "require-dev": {
-        "ext-xdebug": "*",
         "amphp/dns": "^2.4.0",
         "amphp/socket": "^2.3.1",
         "laminas/laminas-coding-standard": "~3.1.0",
