@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cef40aea4264898f4e3b9b9a54e64d20",
+    "content-hash": "a3e1a79001cff32226b8e096be69ceb1",
     "packages": [
         {
             "name": "laminas/laminas-eventmanager",
@@ -6485,9 +6485,7 @@
     "platform": {
         "php": "~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0"
     },
-    "platform-dev": {
-        "ext-xdebug": "*"
-    },
+    "platform-dev": {},
     "platform-overrides": {
         "php": "8.3.99"
     },

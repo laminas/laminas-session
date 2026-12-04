@@ -1644,14 +1644,6 @@
       <code><![CDATA[$_SESSION]]></code>
     </InvalidScalarArgument>
     <MixedArgument>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
       <code><![CDATA[$value]]></code>
     </MixedArgument>
     <MixedArrayAccess>
@@ -1660,12 +1652,6 @@
       <code><![CDATA[$_SESSION['__Laminas']['_VALID']]]></code>
     </MixedArrayAccess>
     <MixedAssignment>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
       <code><![CDATA[$metaData]]></code>
       <code><![CDATA[$value]]></code>
       <code><![CDATA[$value]]></code>
@@ -1678,14 +1664,6 @@
       <code><![CDATA[$_SESSION]]></code>
       <code><![CDATA[$_SESSION]]></code>
     </NoValue>
-    <PossiblyUndefinedArrayOffset>
-      <code><![CDATA[$_SERVER['REQUEST_TIME']]]></code>
-      <code><![CDATA[$_SERVER['REQUEST_TIME']]]></code>
-    </PossiblyUndefinedArrayOffset>
-    <PossiblyUndefinedVariable>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-    </PossiblyUndefinedVariable>
     <PossiblyUnusedMethod>
       <code><![CDATA[handleErrors]]></code>
     </PossiblyUnusedMethod>
@@ -1693,7 +1671,6 @@
       <code><![CDATA[$cookieDateFormat]]></code>
     </PossiblyUnusedProperty>
     <RedundantCondition>
-      <code><![CDATA[assertFalse]]></code>
       <code><![CDATA[assertSame]]></code>
     </RedundantCondition>
     <TypeDoesNotContainType>

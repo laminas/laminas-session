@@ -38,7 +38,6 @@
         "laminas/laminas-stdlib": "^3.20.0"
     },
     "require-dev": {
-        "ext-xdebug": "*",
         "amphp/dns": "^2.4.0",
         "amphp/socket": "^2.3.1",
         "laminas/laminas-cache": "^3.13.0",
