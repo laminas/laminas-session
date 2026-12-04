@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<files psalm-version="6.13.1@1e3b7f0a8ab32b23197b91107adc0a7ed8a05b51">
+<files psalm-version="6.21.4@72023213487628df0bc5b2e02d68cbac614b7ef5">
   <file src="src/AbstractContainer.php">
     <DocblockTypeContradiction>
       <code><![CDATA[$old instanceof ArrayObject]]></code>
@@ -174,7 +174,9 @@
     </ParamNameMismatch>
     <PossiblyUnusedMethod>
       <code><![CDATA[close]]></code>
+      <code><![CDATA[create_sid]]></code>
       <code><![CDATA[gc]]></code>
+      <code><![CDATA[validateId]]></code>
     </PossiblyUnusedMethod>
     <PossiblyUnusedReturnValue>
       <code><![CDATA[bool]]></code>
@@ -612,14 +614,6 @@
       <code><![CDATA[$_SESSION]]></code>
     </InvalidScalarArgument>
     <MixedArgument>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
       <code><![CDATA[$value]]></code>
     </MixedArgument>
     <MixedArrayAccess>
@@ -630,12 +624,6 @@
       <code><![CDATA[$_SESSION['__Laminas']['environment']]]></code>
     </MixedArrayAccess>
     <MixedAssignment>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
       <code><![CDATA[$metaData]]></code>
       <code><![CDATA[$value]]></code>
       <code><![CDATA[$value]]></code>
@@ -648,14 +636,6 @@
       <code><![CDATA[$_SESSION]]></code>
       <code><![CDATA[$_SESSION]]></code>
     </NoValue>
-    <PossiblyUndefinedArrayOffset>
-      <code><![CDATA[$_SERVER['REQUEST_TIME']]]></code>
-      <code><![CDATA[$_SERVER['REQUEST_TIME']]]></code>
-    </PossiblyUndefinedArrayOffset>
-    <PossiblyUndefinedVariable>
-      <code><![CDATA[$header]]></code>
-      <code><![CDATA[$header]]></code>
-    </PossiblyUndefinedVariable>
     <PossiblyUnusedMethod>
       <code><![CDATA[handleErrors]]></code>
     </PossiblyUnusedMethod>
@@ -663,7 +643,6 @@
       <code><![CDATA[$cookieDateFormat]]></code>
     </PossiblyUnusedProperty>
     <RedundantCondition>
-      <code><![CDATA[assertFalse]]></code>
       <code><![CDATA[assertSame]]></code>
     </RedundantCondition>
     <TypeDoesNotContainType>
@@ -720,8 +699,13 @@
     </ParamNameMismatch>
     <PossiblyUnusedMethod>
       <code><![CDATA[close]]></code>
+      <code><![CDATA[create_sid]]></code>
       <code><![CDATA[gc]]></code>
+      <code><![CDATA[validateId]]></code>
     </PossiblyUnusedMethod>
+    <UnusedParam>
+      <code><![CDATA[$id]]></code>
+    </UnusedParam>
   </file>
   <file src="test/TestAsset/TestSimpleCacheAdapter.php">
     <ClassMustBeFinal>
