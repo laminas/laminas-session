@@ -11,6 +11,7 @@ use MongoDB\Collection as MongoCollection;
 use MongoDB\Driver\Exception\RuntimeException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -117,6 +118,7 @@ final class MongoDBTest extends TestCase
         ini_set('session.gc_maxlifetime', $oldMaxlifetime);
     }
 
+    #[IgnoreDeprecations]
     public function testGarbageCollection(): void
     {
         $saveHandler = new MongoDB($this->mongoClient, $this->options);
@@ -138,6 +140,7 @@ final class MongoDBTest extends TestCase
         self::assertEquals(0, $this->mongoCollection->count());
     }
 
+    #[IgnoreDeprecations]
     public function testGarbageCollectionMaxlifetimeIsInSeconds(): void
     {
         $saveHandler = new MongoDB($this->mongoClient, $this->options);
