@@ -59,6 +59,18 @@ final class SessionManager extends AbstractManager
     private EnvironmentFactoryInterface $environmentFactory;
 
     /**
+     * The decoded session record, captured at start().
+     *
+     * Source of truth for the initial validator Environment: data created
+     * before start() reflects the current request and must never be used to
+     * create the initial value for a resumed session. An empty array means a
+     * new session.
+     *
+     * @var array<string, mixed>|null Null until a session has been started
+     */
+    private ?array $loadedSessionData = null;
+
+    /**
      * Constructor
      *
      * @param list<ValidatorInterface> $validators
@@ -125,6 +137,15 @@ final class SessionManager extends AbstractManager
         }
 
         session_start();
+
+        // The record loaded by ext/session is the source of truth for
+        // validator metadata. Capture it before it can be merged with
+        // pre-start data or replaced by the storage object.
+        if ($this->sessionExists() && isset($_SESSION)) {
+            /** @var array<string, mixed> $loadedSessionData */
+            $loadedSessionData       = $_SESSION;
+            $this->loadedSessionData = $loadedSessionData;
+        }
 
         if (! empty($oldSessionData) && is_array($oldSessionData)) {
             /** @var array<string, mixed> $_SESSION */
@@ -320,27 +341,100 @@ final class SessionManager extends AbstractManager
     /**
      * Is this session valid?
      *
-     * Runs the configured validators until either all have returned
-     * true or one has failed.
+     * Runs every configured validator against the initial and current
+     * environments; validators return void and throw on failure.
+     *
+     * @throws Exception\SessionValidationFailedException
      */
     public function isValid(): void
     {
-        /** @var array<string, mixed> $storage */
-        $storage = $this->getStorage()->getMetadata();
-
-        if (isset($storage['environment'])) {
-            assert(is_string($storage['environment']));
-            /** @var EnvironmentInterface $initialEnvironment */
-            $initialEnvironment = unserialize($storage['environment']);
-        } else {
-            $initialEnvironment = $this->environmentFactory->getEnvironment();
-            $this->getStorage()->setMetadata('environment', serialize($initialEnvironment));
-        }
+        $initialEnvironment = $this->resolveInitialEnvironment();
 
         $currentEnvironment = $this->environmentFactory->getEnvironment();
         foreach ($this->validators as $validator) {
             $validator->validate($initialEnvironment, $currentEnvironment);
         }
+    }
+
+    /**
+     * Resolve the initial Environment against which validators are run.
+     *
+     * With configured validators, a record resumed by start() must carry a valid
+     * "environment" metadata entry; missing or invalid metadata fails closed.
+     * Otherwise (new session, isValid() without start(), or no validators for a
+     * legacy record), existing storage metadata is validated and used when
+     * present; only when none is stored is an Environment generated from the
+     * current request via the environment factory.
+     *
+     * @throws Exception\SessionValidationFailedException
+     */
+    private function resolveInitialEnvironment(): EnvironmentInterface
+    {
+        $loadedSessionData = $this->loadedSessionData;
+
+        // A non-empty snapshot means session_start() resumed a persisted
+        // record; a new session always has an empty $_SESSION at that point.
+        // Without configured validators there is no validation to protect, so
+        // legacy (non-laminas) records keep the previous behavior.
+        if ($this->validators !== [] && $loadedSessionData !== null && $loadedSessionData !== []) {
+            /** @var mixed $metadata */
+            $metadata = $loadedSessionData['__Laminas'] ?? null;
+            /** @var mixed $serializedEnvironment */
+            $serializedEnvironment = is_array($metadata) ? ($metadata['environment'] ?? null) : null;
+
+            if (! is_string($serializedEnvironment)) {
+                throw new Exception\SessionValidationFailedException(
+                    'Session validation failed. Resumed session has no "environment" metadata.'
+                );
+            }
+
+            $initialEnvironment = unserialize($serializedEnvironment);
+            if (! $initialEnvironment instanceof EnvironmentInterface) {
+                throw new Exception\SessionValidationFailedException(
+                    'Session validation failed. Resumed session has invalid "environment" metadata.'
+                );
+            }
+
+            // Reconcile the configured storage with the authoritative value
+            // instead of creating one from the current request, so that
+            // writeClose() cannot persist attacker data over the record.
+            $storage = $this->getStorage();
+            if (! $storage->isImmutable() && $storage->getMetadata('environment') !== $serializedEnvironment) {
+                $storage->setMetadata('environment', $serializedEnvironment);
+            }
+
+            return $initialEnvironment;
+        }
+
+        // New session, isValid() invoked without start(), or a legacy record
+        // without validators: use validated storage metadata when present.
+        /** @var array<string, mixed> $storageMetadata */
+        $storageMetadata = $this->getStorage()->getMetadata();
+
+        if (! isset($storageMetadata['environment'])) {
+            $initialEnvironment = $this->environmentFactory->getEnvironment();
+            $this->getStorage()->setMetadata('environment', serialize($initialEnvironment));
+
+            return $initialEnvironment;
+        }
+
+        /** @var mixed $serializedEnvironment */
+        $serializedEnvironment = $storageMetadata['environment'];
+
+        if (! is_string($serializedEnvironment)) {
+            throw new Exception\SessionValidationFailedException(
+                'Session validation failed. Session storage has no "environment" metadata.'
+            );
+        }
+
+        $storedEnvironment = unserialize($serializedEnvironment);
+        if (! $storedEnvironment instanceof EnvironmentInterface) {
+            throw new Exception\SessionValidationFailedException(
+                'Session validation failed. Session storage has invalid "environment" metadata.'
+            );
+        }
+
+        return $storedEnvironment;
     }
 
     /**

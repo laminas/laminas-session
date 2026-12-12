@@ -16,7 +16,10 @@ use Laminas\Session\Storage\ArrayStorage;
 use Laminas\Session\Storage\SessionArrayStorage;
 use Laminas\Session\Storage\SessionStorage;
 use Laminas\Session\Validator\Environment;
+use Laminas\Session\Validator\EnvironmentInterface;
+use Laminas\Session\Validator\HttpUserAgent;
 use Laminas\Session\Validator\RemoteAddr;
+use Laminas\Session\Validator\ValidatorInterface;
 use LaminasTest\Session\TestAsset\Php81CompatibleStorageInterface;
 use LaminasTest\Session\TestAsset\TestCustomEnvironment;
 use LaminasTest\Session\TestAsset\TestCustomEnvironmentFactory;
@@ -27,7 +30,9 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use Traversable;
+use TypeError;
 
 use function headers_sent;
 use function ini_get;
@@ -708,7 +713,607 @@ final class SessionManagerTest extends TestCase
         $this->manager->start();
     }
 
-    /** @psalm-return iterable<string, array{0: null|string, 1: bool}> */
+    /**
+     * @return iterable<string, array{class-string<ValidatorInterface>, string, string, string}>
+     * @psalm-return iterable<string, array{class-string<ValidatorInterface>, string, string, string}>
+     */
+    public static function resumedSessionValidators(): iterable
+    {
+        yield 'remote address' => [
+            RemoteAddr::class,
+            'REMOTE_ADDR',
+            '198.51.100.20',
+            '192.0.2.10',
+        ];
+
+        yield 'user agent' => [
+            HttpUserAgent::class,
+            'HTTP_USER_AGENT',
+            'Mozilla/5.0 (Attacker)',
+            'Mozilla/5.0 (Victim)',
+        ];
+    }
+
+    /**
+     * The environment stored with a resumed session is authoritative.
+     * A storage container created before start() that is not hydrated from the
+     * resumed $_SESSION must not cause isValid() to create the initial
+     * Environment from the current request; doing so compares the attacker's
+     * request with itself and allows the victim's session to be stolen.
+     *
+     * @psalm-suppress InvalidStringClass
+     */
+    #[RunInSeparateProcess]
+    #[DataProvider('resumedSessionValidators')]
+    public function testResumedSessionWithValidatorDataFromAnotherRequestIsRejected(
+        string $validatorClass,
+        string $serverKey,
+        string $currentRequestData,
+        string $victimData
+    ): void {
+        $previous = $_SERVER[$serverKey] ?? null;
+
+        try {
+            // The current ("attacker") request differs from the one that
+            // originally created the session.
+            $_SERVER[$serverKey] = $currentRequestData;
+
+            // The victim's session record was written with the environment of
+            // the original request as its "environment" metadata.
+            $victimEnvironment = Environment::fromGlobals([...$_SERVER, $serverKey => $victimData]);
+
+            // ArrayStorage is created before start() and, as documented, is not
+            // repopulated from the resumed $_SESSION.
+            /** @var ValidatorInterface $validator */
+            $validator     = new $validatorClass();
+            $this->manager = new SessionManager(
+                storage: new ArrayStorage(),
+                saveHandler: new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment),
+                validators: [$validator],
+            );
+
+            try {
+                $this->manager->start();
+            } catch (SessionValidationFailedException $e) {
+                self::assertStringContainsString($victimData, $e->getMessage());
+                self::assertStringContainsString($currentRequestData, $e->getMessage());
+                return;
+            }
+
+            // Guard against a false positive: verify the victim's session was
+            // actually resumed and its environment metadata was authoritative.
+            self::assertSame('victim-secret', $_SESSION['victim_data'] ?? null);
+            self::assertSame(
+                serialize($victimEnvironment),
+                $_SESSION['__Laminas']['environment'] ?? null,
+                'The resumed session must carry the victim environment under the "environment" metadata key'
+            );
+            self::fail(
+                'Session validation accepted a resumed session with '
+                . $validatorClass
+                . ' data from a different request; the stored environment was ignored'
+            );
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER[$serverKey]);
+            } else {
+                $_SERVER[$serverKey] = $previous;
+            }
+        }
+    }
+
+    /**
+     * Complement to testResumedSessionWithValidatorDataFromAnotherRequestIsRejected:
+     * when the current request matches the environment of the resumed session,
+     * the session is accepted, the victim data is readable, and the stored
+     * environment metadata is not overwritten by current-request data.
+     *
+     * @psalm-suppress InvalidStringClass
+     * @psalm-suppress UnusedParam
+     */
+    #[RunInSeparateProcess]
+    #[DataProvider('resumedSessionValidators')]
+    public function testResumedSessionWithMatchingValidatorDataIsAccepted(
+        string $validatorClass,
+        string $serverKey,
+        string $currentRequestData,
+        string $victimData
+    ): void {
+        $previous = $_SERVER[$serverKey] ?? null;
+
+        try {
+            // The current request matches the client that created the session.
+            $_SERVER[$serverKey] = $victimData;
+            $victimEnvironment   = Environment::fromGlobals($_SERVER);
+
+            /** @var ValidatorInterface $validator */
+            $validator     = new $validatorClass();
+            $this->manager = new SessionManager(
+                storage: new ArrayStorage(),
+                saveHandler: new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment),
+                validators: [$validator],
+            );
+
+            $this->manager->start();
+
+            self::assertSame('victim-secret', $_SESSION['victim_data'] ?? null);
+            self::assertSame(
+                serialize($victimEnvironment),
+                $_SESSION['__Laminas']['environment'] ?? null,
+                'The resumed session must carry the victim environment under the "environment" metadata key'
+            );
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER[$serverKey]);
+            } else {
+                $_SERVER[$serverKey] = $previous;
+            }
+        }
+    }
+
+    /**
+     * A custom validator configured on the manager must be run against the
+     * authoritative environment stored with the resumed session, not against an
+     * environment generated from the current request.
+     */
+    #[RunInSeparateProcess]
+    public function testResumedSessionRunsConfiguredValidatorAgainstStoredEnvironment(): void
+    {
+        $previous = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        try {
+            $_SERVER['REMOTE_ADDR'] = '198.51.100.20'; // attacker
+            $victimEnvironment      = Environment::fromGlobals(['REMOTE_ADDR' => '192.0.2.10']);
+
+            $validator = new class implements ValidatorInterface {
+                public EnvironmentInterface|null $initial = null;
+
+                public function validate(EnvironmentInterface $initial, EnvironmentInterface $current): void
+                {
+                    $this->initial = $initial;
+                }
+            };
+
+            $this->manager = new SessionManager(
+                storage: new ArrayStorage(),
+                saveHandler: new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment),
+                validators: [$validator],
+            );
+
+            $this->manager->start();
+
+            self::assertSame('victim-secret', $_SESSION['victim_data'] ?? null);
+            self::assertSame(
+                $victimEnvironment->getRemoteAddr(),
+                $validator->initial?->getRemoteAddr(),
+                'A configured validator was run against the current request instead of the environment '
+                . 'stored with the resumed session'
+            );
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $previous;
+            }
+        }
+    }
+
+    /**
+     * preserve_storage keeps the storage container created before start()
+     * instead of repopulating it from the resumed $_SESSION, but the stored
+     * environment of the resumed session must remain authoritative. Otherwise
+     * the initial Environment is created from the attacker's request and
+     * validation compares that request with itself.
+     */
+    #[RunInSeparateProcess]
+    public function testResumedSessionWithPreservedStorageIsRejected(): void
+    {
+        $previous = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        try {
+            $_SERVER['REMOTE_ADDR'] = '198.51.100.20'; // attacker
+            $victimEnvironment      = Environment::fromGlobals(['REMOTE_ADDR' => '192.0.2.10']);
+            $saveHandler            = new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment);
+
+            // preserve_storage deliberately discards the resumed data from
+            // $_SESSION, so victim_data cannot be used as a guard here.
+            $this->manager = new SessionManager(
+                storage: new SessionStorage(),
+                saveHandler: $saveHandler,
+                validators: [new RemoteAddr()],
+                options: ['preserve_storage' => true],
+            );
+
+            try {
+                $this->manager->start();
+            } catch (SessionValidationFailedException $e) {
+                self::assertStringContainsString('192.0.2.10', $e->getMessage());
+                self::assertStringContainsString('198.51.100.20', $e->getMessage());
+                return;
+            }
+
+            // Guard against a false positive: the victim's record was loaded.
+            self::assertTrue($saveHandler->readCalled, 'The victim session record was never read');
+            self::fail(
+                'Session validation accepted a resumed session with preserve_storage enabled; '
+                . 'the stored environment was ignored'
+            );
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $previous;
+            }
+        }
+    }
+
+    /**
+     * Regression: a resumed legacy record whose "__Laminas" metadata has no
+     * "environment" key must fail closed. isValid() must not fabricate the
+     * initial Environment from the attacker's current request, as that makes
+     * every configured validator compare the request with itself.
+     */
+    #[RunInSeparateProcess]
+    public function testResumedSessionWithoutEnvironmentMetadataIsRejected(): void
+    {
+        $previous = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        try {
+            $_SERVER['REMOTE_ADDR'] = '198.51.100.20'; // attacker
+            $victimEnvironment      = Environment::fromGlobals(['REMOTE_ADDR' => '192.0.2.10']);
+
+            // 2.x-style persisted metadata: "_VALID" only, no "environment".
+            $metadata = ['_VALID' => [RemoteAddr::class => '192.0.2.10']];
+
+            $this->manager = new SessionManager(
+                saveHandler: new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment, $metadata),
+                validators: [new RemoteAddr()],
+            );
+
+            try {
+                $this->manager->start();
+            } catch (RuntimeException $e) {
+                self::assertNotSame('', $e->getMessage(), 'Validation failure must report the reason');
+                return;
+            }
+
+            // Guard against a false positive: verify the victim's session was
+            // actually resumed with its legacy metadata.
+            self::assertSame('victim-secret', $_SESSION['victim_data'] ?? null);
+            self::assertSame('192.0.2.10', $_SESSION['__Laminas']['_VALID'][RemoteAddr::class] ?? null);
+            self::fail(
+                'Session validation accepted a resumed session without stored environment metadata; '
+                . 'the initial environment was fabricated from the current request'
+            );
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $previous;
+            }
+        }
+    }
+
+    /**
+     * Complement to testResumedSessionWithPreservedStorageIsRejected: with a
+     * matching request, preserve_storage still reconciles the storage with the
+     * resumed environment, while retaining its documented data semantics.
+     */
+    #[RunInSeparateProcess]
+    public function testResumedSessionWithMatchingValidatorDataIsAcceptedWithPreservedStorage(): void
+    {
+        $previous = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        try {
+            $_SERVER['REMOTE_ADDR'] = '192.0.2.10';
+            $victimEnvironment      = Environment::fromGlobals($_SERVER);
+
+            $this->manager = new SessionManager(
+                storage: new SessionStorage(),
+                saveHandler: new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment),
+                validators: [new RemoteAddr()],
+                options: ['preserve_storage' => true],
+            );
+
+            $this->manager->start();
+
+            self::assertSame(
+                serialize($victimEnvironment),
+                $this->manager->getStorage()->getMetadata('environment'),
+                'The authoritative environment must be reconciled onto the preserved storage'
+            );
+            self::assertSame(serialize($victimEnvironment), $_SESSION['__Laminas']['environment'] ?? null);
+            self::assertNull($_SESSION['victim_data'] ?? null, 'preserve_storage keeps pre-start data only');
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $previous;
+            }
+        }
+    }
+
+    /**
+     * Reconciliation must also protect writeClose(): an environment generated
+     * from the attacker's request must never be persisted over the record.
+     */
+    #[RunInSeparateProcess]
+    public function testResumedSessionDoesNotPersistCurrentRequestEnvironment(): void
+    {
+        $previous = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        try {
+            $_SERVER['REMOTE_ADDR'] = '198.51.100.20'; // attacker
+            $victimEnvironment      = Environment::fromGlobals(['REMOTE_ADDR' => '192.0.2.10']);
+
+            $this->manager = new SessionManager(
+                storage: new ArrayStorage(),
+                saveHandler: new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment),
+                validators: [new RemoteAddr()],
+            );
+
+            try {
+                $this->manager->start();
+                self::fail('Session validation accepted a resumed session from a different request');
+            } catch (SessionValidationFailedException $e) {
+                self::assertStringContainsString('192.0.2.10', $e->getMessage());
+                self::assertStringContainsString('198.51.100.20', $e->getMessage());
+            }
+
+            $this->manager->writeClose();
+
+            self::assertSame(
+                serialize($victimEnvironment),
+                $_SESSION['__Laminas']['environment'] ?? null,
+                'writeClose() persisted an environment generated from the attacker request'
+            );
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $previous;
+            }
+        }
+    }
+
+    /** Tampered "environment" metadata must fail closed, not raise a TypeError. */
+    #[RunInSeparateProcess]
+    public function testResumedSessionWithTamperedEnvironmentMetadataIsRejected(): void
+    {
+        $previous = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        try {
+            $_SERVER['REMOTE_ADDR'] = '198.51.100.20';
+            $victimEnvironment      = Environment::fromGlobals(['REMOTE_ADDR' => '192.0.2.10']);
+            $metadata               = ['environment' => serialize(new stdClass())];
+
+            $this->manager = new SessionManager(
+                storage: new ArrayStorage(),
+                saveHandler: new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment, $metadata),
+                validators: [new RemoteAddr()],
+            );
+
+            try {
+                $this->manager->start();
+            } catch (SessionValidationFailedException $e) {
+                self::assertStringContainsString('invalid "environment" metadata', $e->getMessage());
+                self::assertSame('victim-secret', $_SESSION['victim_data'] ?? null);
+                return;
+            }
+
+            self::fail('Session validation accepted a resumed session with tampered environment metadata');
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $previous;
+            }
+        }
+    }
+
+    /** A non-string "environment" entry must fail closed as well. */
+    #[RunInSeparateProcess]
+    public function testResumedSessionWithNonStringEnvironmentMetadataIsRejected(): void
+    {
+        $previous = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        try {
+            $_SERVER['REMOTE_ADDR'] = '198.51.100.20';
+            $victimEnvironment      = Environment::fromGlobals(['REMOTE_ADDR' => '192.0.2.10']);
+            $metadata               = ['environment' => ['not-a-string']];
+
+            $this->manager = new SessionManager(
+                storage: new ArrayStorage(),
+                saveHandler: new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment, $metadata),
+                validators: [new RemoteAddr()],
+            );
+
+            try {
+                $this->manager->start();
+            } catch (SessionValidationFailedException $e) {
+                self::assertStringContainsString('no "environment" metadata', $e->getMessage());
+                self::assertSame('victim-secret', $_SESSION['victim_data'] ?? null);
+                return;
+            }
+
+            self::fail('Session validation accepted a resumed session with non-string environment metadata');
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $previous;
+            }
+        }
+    }
+
+    /** A resumed record with data but no metadata must fail closed. */
+    #[RunInSeparateProcess]
+    public function testResumedSessionWithDataButNoMetadataIsRejected(): void
+    {
+        $previous = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        try {
+            $_SERVER['REMOTE_ADDR'] = '198.51.100.20';
+            $victimEnvironment      = Environment::fromGlobals(['REMOTE_ADDR' => '192.0.2.10']);
+
+            // "__Laminas" is present, but carries no metadata at all.
+            $metadata = [];
+
+            $this->manager = new SessionManager(
+                storage: new ArrayStorage(),
+                saveHandler: new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment, $metadata),
+                validators: [new RemoteAddr()],
+            );
+
+            try {
+                $this->manager->start();
+            } catch (SessionValidationFailedException $e) {
+                self::assertStringContainsString('no "environment" metadata', $e->getMessage());
+                self::assertSame('victim-secret', $_SESSION['victim_data'] ?? null);
+                return;
+            }
+
+            self::fail('Session validation accepted a resumed session without metadata');
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $previous;
+            }
+        }
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function tamperedStorageMetadata(): iterable
+    {
+        yield 'foreign object' => [serialize(new stdClass()), 'invalid "environment" metadata'];
+        yield 'non-string'     => [['not-a-string'], 'no "environment" metadata'];
+    }
+
+    /**
+     * isValid() without start() must fail closed on tampered storage metadata
+     * instead of handing a foreign object to a validator (TypeError).
+     */
+    #[RunInSeparateProcess]
+    #[DataProvider('tamperedStorageMetadata')]
+    public function testIsValidWithoutStartRejectsTamperedStorageMetadata(
+        mixed $metadata,
+        string $expectedMessage
+    ): void {
+        $storage = (new ArrayStorage())->setMetadata('environment', $metadata);
+
+        $this->manager = new SessionManager(storage: $storage, validators: [new RemoteAddr()]);
+
+        try {
+            $this->manager->isValid();
+        } catch (SessionValidationFailedException $e) {
+            self::assertStringContainsString($expectedMessage, $e->getMessage());
+            return;
+        } catch (TypeError) {
+            self::fail('isValid() did not fail closed on tampered storage metadata');
+        }
+
+        self::fail('isValid() accepted tampered storage metadata');
+    }
+
+    /** isValid() invoked without start() keeps the legacy storage-metadata behavior. */
+    #[RunInSeparateProcess]
+    public function testIsValidWithoutStartUsesStorageMetadata(): void
+    {
+        $victimEnvironment = new Environment(remoteAddr: '192.0.2.10');
+        $storage           = (new ArrayStorage())->setMetadata('environment', serialize($victimEnvironment));
+
+        $validator = new class implements ValidatorInterface {
+            public EnvironmentInterface|null $initial = null;
+
+            public function validate(EnvironmentInterface $initial, EnvironmentInterface $current): void
+            {
+                $this->initial = $initial;
+            }
+        };
+
+        $this->manager = new SessionManager(storage: $storage, validators: [$validator]);
+        $this->manager->isValid();
+
+        self::assertSame('192.0.2.10', $validator->initial?->getRemoteAddr());
+        self::assertSame(serialize($victimEnvironment), $storage->getMetadata('environment'));
+    }
+
+    /** A custom EnvironmentFactoryInterface remains compatible with stored environments. */
+    #[RunInSeparateProcess]
+    public function testResumedSessionWithCustomEnvironmentUsesStoredEnvironment(): void
+    {
+        $previous = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        try {
+            $_SERVER['REMOTE_ADDR'] = '198.51.100.20';
+            $victimEnvironment      = TestCustomEnvironment::fromGlobals(['REMOTE_ADDR' => '192.0.2.10']);
+
+            $validator = new class implements ValidatorInterface {
+                public EnvironmentInterface|null $initial = null;
+
+                public function validate(EnvironmentInterface $initial, EnvironmentInterface $current): void
+                {
+                    $this->initial = $initial;
+                }
+            };
+
+            $this->manager = new SessionManager(
+                saveHandler: new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment),
+                validators: [$validator],
+                environmentFactory: new TestCustomEnvironmentFactory(),
+            );
+
+            $this->manager->start();
+
+            self::assertSame('victim-secret', $_SESSION['victim_data'] ?? null);
+            self::assertInstanceOf(TestCustomEnvironment::class, $validator->initial);
+            self::assertSame('192.0.2.10', $validator->initial->getRemoteAddr());
+            self::assertSame('fistCustomValue', $validator->initial->getFirstCustomProperty());
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $previous;
+            }
+        }
+    }
+
+    /** writeClose() must not clobber a resumed environment or its data. */
+    #[RunInSeparateProcess]
+    public function testResumedSessionMetadataIsNotClobberedByWriteClose(): void
+    {
+        $previous = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        try {
+            $_SERVER['REMOTE_ADDR'] = '192.0.2.10';
+            $victimEnvironment      = Environment::fromGlobals($_SERVER);
+
+            $this->manager = new SessionManager(
+                storage: new SessionArrayStorage(),
+                saveHandler: new TestAsset\TestSaveHandlerWithValidationData($victimEnvironment),
+                validators: [new RemoteAddr()],
+            );
+
+            $this->manager->start();
+            $this->manager->writeClose();
+
+            self::assertSame('victim-secret', $_SESSION['victim_data'] ?? null);
+            self::assertSame(
+                serialize($victimEnvironment),
+                $_SESSION['__Laminas']['environment'] ?? null,
+                'writeClose() overwrote the authoritative environment metadata'
+            );
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $previous;
+            }
+        }
+    }
+
+    /** @return iterable<string, array{0: null|string, 1: bool}> */
     public static function strictModeProvider(): iterable
     {
         yield 'strict mode off' => ['0', true];
