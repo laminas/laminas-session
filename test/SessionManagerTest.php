@@ -6,6 +6,7 @@ namespace LaminasTest\Session;
 
 use ArrayIterator;
 use DateTime;
+use Laminas\EventManager\Test\EventListenerIntrospectionTrait;
 use Laminas\Session\Config\SessionConfig;
 use Laminas\Session\Config\StandardConfig;
 use Laminas\Session\Exception\InvalidArgumentException;
@@ -14,10 +15,14 @@ use Laminas\Session\SessionManager;
 use Laminas\Session\Storage\ArrayStorage;
 use Laminas\Session\Storage\SessionArrayStorage;
 use Laminas\Session\Storage\SessionStorage;
+use Laminas\Session\Validator\HttpUserAgent;
 use Laminas\Session\Validator\Id;
 use Laminas\Session\Validator\RemoteAddr;
+use Laminas\Session\Validator\ValidatorInterface;
+use Laminas\Session\ValidatorChain;
 use LaminasTest\Session\TestAsset\Php81CompatibleStorageInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
@@ -29,6 +34,7 @@ use function array_merge;
 use function extension_loaded;
 use function headers_sent;
 use function ini_get;
+use function iterator_to_array;
 use function ob_flush;
 use function preg_match;
 use function range;
@@ -51,6 +57,7 @@ use const PHP_SAPI;
 #[CoversClass(SessionManager::class)]
 final class SessionManagerTest extends TestCase
 {
+    use EventListenerIntrospectionTrait;
     use ReflectionPropertyTrait;
 
     /** @var false|string */
@@ -814,6 +821,159 @@ final class SessionManagerTest extends TestCase
                 ],
             ],
         ];
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Session validation failed');
+        $this->manager->start();
+    }
+
+    /**
+     * @return iterable<string, array{class-string<ValidatorInterface>, string, string, string}>
+     * @psalm-return iterable<string, array{class-string<ValidatorInterface>, string, string, string}>
+     */
+    public static function resumedSessionValidators(): iterable
+    {
+        yield 'remote address' => [
+            RemoteAddr::class,
+            'REMOTE_ADDR',
+            '198.51.100.20',
+            '192.0.2.10',
+        ];
+
+        yield 'user agent' => [
+            HttpUserAgent::class,
+            'HTTP_USER_AGENT',
+            'Mozilla/5.0 (Attacker)',
+            'Mozilla/5.0 (Victim)',
+        ];
+    }
+
+    /**
+     * Regression: a validator attached before start() (as documented in the
+     * "Basic Usage" of the validator docs) must not validate a resumed session
+     * against data captured from the current request. The validator data stored
+     * with the resumed session belongs to the original client; using current
+     * request data could allow anther client to steal the session.
+     *
+     * @psalm-suppress InvalidStringClass
+     */
+    #[RunInSeparateProcess]
+    #[DataProvider('resumedSessionValidators')]
+    public function testResumedSessionWithValidatorDataFromAnotherRequestIsRejected(
+        string $validatorClass,
+        string $serverKey,
+        string $currentRequestData,
+        string $victimData
+    ): void {
+        $previous = $_SERVER[$serverKey] ?? null;
+
+        try {
+            // The current ("attacker") request differs from the one that
+            // originally created the session.
+            $_SERVER[$serverKey] = $currentRequestData;
+
+            // The save handler resumes the victim's already persisted session,
+            // including its _VALID metadata, when session_start() is called.
+            $this->manager = new SessionManager();
+            $this->manager->setSaveHandler(
+                new TestAsset\TestSaveHandlerWithValidationData([$validatorClass => $victimData])
+            );
+
+            // Documented basic usage: attach the validator BEFORE start().
+            $this->manager->getValidatorChain()
+                ->attach('session.validate', [new $validatorClass(), 'isValid']);
+
+            try {
+                $this->manager->start();
+            } catch (RuntimeException $e) {
+                self::assertSame('Session validation failed', $e->getMessage());
+                return;
+            }
+
+            // Guard against a false positive: verify the victim's session was
+            // actually resumed before reporting the security failure.
+            self::assertSame('victim-secret', $_SESSION['victim_data'] ?? null);
+            self::assertSame(
+                $victimData,
+                $this->manager->getStorage()->getMetadata('_VALID')[$validatorClass] ?? null
+            );
+            self::fail(
+                'Session validation accepted a resumed session with '
+                . $validatorClass
+                . ' data from a different request'
+            );
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER[$serverKey]);
+            } else {
+                $_SERVER[$serverKey] = $previous;
+            }
+        }
+    }
+
+    /**
+     * Complement to testResumedSessionWithValidatorDataFromAnotherRequestIsRejected:
+     * when the current request matches the validator data of the resumed session,
+     * the session is accepted, and reconciling the chain neither duplicates
+     * listeners nor overwrites the resumed session's metadata.
+     *
+     * @psalm-suppress InvalidStringClass
+     */
+    #[RunInSeparateProcess]
+    #[DataProvider('resumedSessionValidators')]
+    public function testResumedSessionWithMatchingValidatorDataIsAccepted(
+        string $validatorClass,
+        string $serverKey,
+        string $currentRequestData,
+        string $victimData
+    ): void {
+        $previous = $_SERVER[$serverKey] ?? null;
+
+        try {
+            // The current request matches the client that created the session.
+            $_SERVER[$serverKey] = $victimData;
+
+            $this->manager = new SessionManager();
+            $this->manager->setSaveHandler(
+                new TestAsset\TestSaveHandlerWithValidationData([$validatorClass => $victimData])
+            );
+
+            // Attach a validator with stale data before start(), forcing the
+            // chain to reconcile its listeners with the resumed metadata.
+            $this->manager->getValidatorChain()
+                ->attach('session.validate', [new $validatorClass($currentRequestData), 'isValid']);
+
+            $this->manager->start();
+
+            self::assertTrue($this->manager->isValid());
+            self::assertSame('victim-secret', $_SESSION['victim_data'] ?? null);
+
+            /** @var array<array-key, mixed> $validators */
+            $validators = $this->manager->getStorage()->getMetadata('_VALID');
+            self::assertSame($victimData, $validators[$validatorClass] ?? null);
+            self::assertArrayHasKey(Id::class, $validators);
+            self::assertCount(2, $validators);
+
+            $chain = $this->manager->getValidatorChain();
+            self::assertInstanceOf(ValidatorChain::class, $chain);
+            self::assertCount(2, iterator_to_array($this->getListenersForEvent('session.validate', $chain)));
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER[$serverKey]);
+            } else {
+                $_SERVER[$serverKey] = $previous;
+            }
+        }
+    }
+
+    /** Regression guard for arbitrary stored validator classes without a constructor. */
+    #[RunInSeparateProcess]
+    public function testResumedSessionWithStoredFailingValidatorIsRejected(): void
+    {
+        $this->manager = new SessionManager();
+        $this->manager->setSaveHandler(
+            new TestAsset\TestSaveHandlerWithValidationData([TestAsset\TestFailingValidator::class => ''])
+        );
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Session validation failed');
