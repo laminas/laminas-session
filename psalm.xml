@@ -42,6 +42,20 @@
                 <directory name="test" />
             </errorLevel>
         </UndefinedMagicMethod>
+        <DeprecatedClass>
+            <errorLevel type="suppress">
+                <referencedClass name="Laminas\Session\ValidatorChain" />
+                <file name="test/SessionManagerTest.php" />
+                <file name="test/Validator/ValidatorChainTest.php" />
+            </errorLevel>
+        </DeprecatedClass>
+        <DeprecatedMethod>
+            <errorLevel type="suppress">
+                <referencedMethod name="Laminas\Session\SessionManager::getValidatorChain" />
+                <file name="test/SessionManagerTest.php" />
+                <file name="test/Validator/ValidatorChainTest.php" />
+            </errorLevel>
+        </DeprecatedMethod>
     </issueHandlers>
     <plugins>
         <pluginClass class="Psalm\PhpUnitPlugin\Plugin"/>
