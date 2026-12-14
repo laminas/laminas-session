@@ -694,12 +694,7 @@
     </ParamNameMismatch>
   </file>
   <file src="src/SessionManager.php">
-    <DeprecatedClass>
-      <code><![CDATA[new ValidatorChain($this->getStorage())]]></code>
-    </DeprecatedClass>
     <DeprecatedMethod>
-      <code><![CDATA[getValidatorChain]]></code>
-      <code><![CDATA[getValidatorChain]]></code>
       <code><![CDATA[initializeValidatorChain]]></code>
       <code><![CDATA[setValidatorChain]]></code>
     </DeprecatedMethod>
@@ -1616,13 +1611,6 @@
     </TypeDoesNotContainType>
   </file>
   <file src="test/SessionManagerTest.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getValidatorChain]]></code>
-      <code><![CDATA[getValidatorChain]]></code>
-      <code><![CDATA[getValidatorChain]]></code>
-      <code><![CDATA[getValidatorChain]]></code>
-      <code><![CDATA[getValidatorChain]]></code>
-    </DeprecatedMethod>
     <DocblockTypeContradiction>
       <code><![CDATA[assertIsArray]]></code>
     </DocblockTypeContradiction>
