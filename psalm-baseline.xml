@@ -707,6 +707,15 @@
       <code><![CDATA[$id]]></code>
     </UnusedParam>
   </file>
+  <file src="test/TestAsset/TestSaveHandlerWithValidationData.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[create_sid]]></code>
+      <code><![CDATA[validateId]]></code>
+    </PossiblyUnusedMethod>
+    <UnusedParam>
+      <code><![CDATA[$id]]></code>
+    </UnusedParam>
+  </file>
   <file src="test/TestAsset/TestSimpleCacheAdapter.php">
     <ClassMustBeFinal>
       <code><![CDATA[TestSimpleCacheAdapter]]></code>

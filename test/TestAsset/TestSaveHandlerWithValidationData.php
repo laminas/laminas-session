@@ -8,7 +8,10 @@ use Laminas\Session\SaveHandler\SaveHandlerInterface as SaveHandler;
 use Laminas\Session\Validator\EnvironmentInterface;
 use ReturnTypeWillChange;
 
+use function assert;
+use function is_string;
 use function serialize;
+use function session_create_id;
 
 /**
  * Save handler emulating a session that was written by another client.
@@ -89,6 +92,20 @@ final class TestSaveHandlerWithValidationData implements SaveHandler
      */
     #[ReturnTypeWillChange]
     public function gc($maxlifetime)
+    {
+        return true;
+    }
+
+    // phpcs:disable PSR1.Methods.CamelCapsMethodName.NotCamelCaps
+    public function create_sid(): string
+    {
+        $id = session_create_id();
+        assert(is_string($id));
+
+        return $id;
+    }
+
+    public function validateId(string $id): bool
     {
         return true;
     }
