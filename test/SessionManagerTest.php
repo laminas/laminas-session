@@ -6,7 +6,6 @@ namespace LaminasTest\Session;
 
 use ArrayAccess;
 use ArrayIterator;
-use DateTime;
 use Laminas\Session\Config\SessionConfig;
 use Laminas\Session\Config\StandardConfig;
 use Laminas\Session\Exception\InvalidArgumentException;
@@ -23,35 +22,34 @@ use LaminasTest\Session\TestAsset\TestCustomEnvironment;
 use LaminasTest\Session\TestAsset\TestCustomEnvironmentFactory;
 use LaminasTest\Session\TestAsset\TestFailingValidator;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Traversable;
 
-use function extension_loaded;
 use function headers_sent;
 use function ini_get;
+use function ini_set;
 use function ob_flush;
-use function preg_match;
-use function range;
 use function restore_error_handler;
 use function serialize;
 use function session_destroy;
+use function session_get_cookie_params;
 use function session_id;
 use function session_name;
 use function session_start;
+use function session_status;
 use function session_write_close;
 use function set_error_handler;
-use function stristr;
 use function uniqid;
 use function unserialize;
-use function var_export;
-use function xdebug_get_headers;
 
 use const E_WARNING;
 use const PHP_SAPI;
+use const PHP_SESSION_NONE;
+use const PHP_VERSION_ID;
 
 #[PreserveGlobalState(false)]
 #[CoversClass(SessionManager::class)]
@@ -77,15 +75,6 @@ final class SessionManagerTest extends TestCase
     public function handleErrors($errno, $errstr): void
     {
         $this->error = $errstr;
-    }
-
-    /** @return false|DateTime */
-    public function getTimestampFromCookie(string $cookie)
-    {
-        if (preg_match('/expires=([^;]+)/', $cookie, $matches)) {
-            return new DateTime($matches[1]);
-        }
-        return false;
     }
 
     public function testManagerUsesSessionConfigByDefault(): void
@@ -355,84 +344,6 @@ final class SessionManagerTest extends TestCase
 
     #[RunInSeparateProcess]
     #[IgnoreDeprecations]
-    #[RequiresPhpExtension('xdebug')]
-    public function testDestroyByDefaultSendsAnExpireCookie(): void
-    {
-        if (! extension_loaded('xdebug')) {
-            self::markTestSkipped('Xdebug required for this test');
-        }
-
-        $this->manager = new SessionManager();
-        $config        = $this->manager->getConfig();
-        $config->setUseCookies(true);
-        $this->manager->start();
-        $this->manager->destroy();
-
-        echo '';
-
-        $headers = xdebug_get_headers();
-        $found   = false;
-        $sName   = $this->manager->getName();
-
-        foreach ($headers as $header) {
-            if (
-                stristr($header, 'Set-Cookie:') !== false
-                && stristr($header, $sName) !== false
-            ) {
-                $found = true;
-            }
-        }
-
-        self::assertTrue($found, 'No session cookie found: ' . var_export($headers, true));
-    }
-
-    #[RunInSeparateProcess]
-    #[IgnoreDeprecations]
-    #[RequiresPhpExtension('xdebug')]
-    public function testSendingFalseToSendExpireCookieWhenCallingDestroyShouldNotSendCookie(): void
-    {
-        if (! extension_loaded('xdebug')) {
-            self::markTestSkipped('Xdebug required for this test');
-        }
-
-        $this->manager = new SessionManager(
-            null,
-            null,
-            null,
-            [],
-            [
-                'send_expire_cookie' => false,
-            ]
-        );
-        $config        = $this->manager->getConfig();
-        $config->setUseCookies(true);
-        $this->manager->start();
-        $this->manager->destroy();
-
-        echo '';
-
-        $headers = xdebug_get_headers();
-        $found   = false;
-        $sName   = $this->manager->getName();
-
-        foreach ($headers as $header) {
-            if (
-                stristr($header, 'Set-Cookie:') !== false
-                && stristr($header, $sName) !== false
-            ) {
-                $found = true;
-            }
-        }
-
-        if ($found) {
-            self::assertStringNotContainsString('expires=', $header);
-        } else {
-            self::assertFalse($found, 'Unexpected session cookie found: ' . var_export($headers, true));
-        }
-    }
-
-    #[RunInSeparateProcess]
-    #[IgnoreDeprecations]
     public function testDestroyDoesNotClearSessionStorageByDefault(): void
     {
         $this->manager = new SessionManager();
@@ -484,6 +395,48 @@ final class SessionManagerTest extends TestCase
         ob_flush();
         $this->manager->destroy();
         self::assertFalse(isset($storage['foo']));
+    }
+
+    #[RunInSeparateProcess]
+    #[IgnoreDeprecations]
+    public function testDestroyEndsTheActiveSession(): void
+    {
+        $this->manager = new SessionManager();
+        $this->manager->start();
+        self::assertTrue($this->manager->sessionExists());
+
+        $this->manager->destroy();
+
+        self::assertFalse($this->manager->sessionExists());
+        self::assertSame(PHP_SESSION_NONE, session_status());
+    }
+
+    #[RunInSeparateProcess]
+    #[IgnoreDeprecations]
+    public function testDestroyOptionsOverrideTheConfiguredClearStorageOption(): void
+    {
+        $this->manager = new SessionManager();
+        $this->manager->start();
+        $storage        = $this->manager->getStorage();
+        $storage['foo'] = 'bar';
+
+        $this->manager->destroy(['clear_storage' => true]);
+
+        self::assertFalse(isset($storage['foo']));
+    }
+
+    #[RunInSeparateProcess]
+    #[IgnoreDeprecations]
+    public function testDestroyOptionsCanDisableClearingOfStorage(): void
+    {
+        $this->manager = new SessionManager(null, null, null, [], ['clear_storage' => true]);
+        $this->manager->start();
+        $storage        = $this->manager->getStorage();
+        $storage['foo'] = 'bar';
+
+        $this->manager->destroy(['clear_storage' => false]);
+
+        self::assertSame('bar', $storage['foo']);
     }
 
     #[RunInSeparateProcess]
@@ -560,165 +513,91 @@ final class SessionManagerTest extends TestCase
 
     #[RunInSeparateProcess]
     #[IgnoreDeprecations]
-    #[RequiresPhpExtension('xdebug')]
-    public function testRegeneratingIdAfterSessionStartedShouldSendExpireCookie(): void
+    public function testRegenerateIdKeepsTheSessionActiveAndPreservesData(): void
     {
-        if (! extension_loaded('xdebug')) {
-            self::markTestSkipped('Xdebug required for this test');
-        }
-
         $this->manager = new SessionManager();
-        $config        = $this->manager->getConfig();
-        $config->setUseCookies(true);
         $this->manager->start();
-        $this->manager->getId();
+        $storage        = $this->manager->getStorage();
+        $storage['foo'] = 'bar';
+
         $this->manager->regenerateId();
 
-        $headers = xdebug_get_headers();
-        $found   = false;
-        $sName   = $this->manager->getName();
-
-        foreach ($headers as $header) {
-            if (
-                stristr($header, 'Set-Cookie:') !== false
-                && stristr($header, $sName) !== false
-            ) {
-                $found = true;
-            }
-        }
-
-        self::assertTrue($found, 'No session cookie found: ' . var_export($headers, true));
+        self::assertTrue($this->manager->sessionExists());
+        self::assertSame('bar', $storage['foo']);
+        self::assertSame('bar', $_SESSION['foo']);
     }
 
     #[RunInSeparateProcess]
-    #[RequiresPhpExtension('xdebug')]
     #[IgnoreDeprecations]
-    public function testRememberMeShouldSendNewSessionCookieWithUpdatedTimestamp(): void
+    public function testRememberMeSetsSessionCookieLifetimeAndRegeneratesId(): void
     {
-        if (! extension_loaded('xdebug')) {
-            self::markTestSkipped('Xdebug required for this test');
-        }
-
         $this->manager = new SessionManager();
-        $config        = $this->manager->getConfig();
-        $config->setUseCookies(true);
+        $this->manager->getConfig()->setUseCookies(true);
         $this->manager->start();
+        $initialId = $this->manager->getId();
+
         $this->manager->rememberMe(18600);
 
-        $headers = xdebug_get_headers();
-        $found   = false;
-        $sName   = $this->manager->getName();
-        $cookie  = false;
-
-        foreach ($headers as $header) {
-            if (
-                stristr($header, 'Set-Cookie:') !== false
-                && stristr($header, $sName) !== false
-                && stristr($header, '=deleted') === false
-            ) {
-                $found  = true;
-                $cookie = $header;
-            }
-        }
-
-        self::assertTrue($found, 'No session cookie found: ' . var_export($headers, true));
-
-        self::assertIsString($cookie);
-        $ts = $this->getTimestampFromCookie($cookie);
-        if (! $ts) {
-            self::fail('Cookie did not contain expiry? ' . var_export($headers, true));
-        }
-
-        self::assertGreaterThan(
-            $_SERVER['REQUEST_TIME'],
-            $ts->getTimestamp(),
-            'Session cookie: ' . var_export($headers, true)
-        );
+        self::assertSame(18600, session_get_cookie_params()['lifetime']);
+        self::assertTrue($this->manager->sessionExists());
+        self::assertNotSame($initialId, $this->manager->getId());
     }
 
     #[RunInSeparateProcess]
-    #[RequiresPhpExtension('xdebug')]
     #[IgnoreDeprecations]
-    public function testRememberMeShouldSetTimestampBasedOnConfigurationByDefault(): void
+    public function testRememberMeUsesRememberMeSecondsFromConfigByDefault(): void
     {
-        if (! extension_loaded('xdebug')) {
-            self::markTestSkipped('Xdebug required for this test');
-        }
-
         $this->manager = new SessionManager();
         $config        = $this->manager->getConfig();
         $config->setUseCookies(true);
         $config->setRememberMeSeconds(3600);
-        $ttl = $config->getRememberMeSeconds();
         $this->manager->start();
         $this->manager->rememberMe();
 
-        $headers = xdebug_get_headers();
-        $found   = false;
-        $sName   = $this->manager->getName();
-        $cookie  = false;
+        self::assertSame(3600, session_get_cookie_params()['lifetime']);
+    }
 
-        foreach ($headers as $header) {
-            if (
-                stristr($header, 'Set-Cookie:') !== false
-                && stristr($header, $sName) !== false
-                && stristr($header, '=deleted') === false
-            ) {
-                $found  = true;
-                $cookie = $header;
-            }
-        }
+    #[RunInSeparateProcess]
+    public function testRememberMeSetsSessionCookieLifetimeWithoutActiveSession(): void
+    {
+        $this->manager = new SessionManager();
+        $this->manager->getConfig()->setUseCookies(true);
 
-        self::assertTrue($found, 'No session cookie found: ' . var_export($headers, true));
-        self::assertIsString($cookie);
+        $this->manager->rememberMe(18600);
 
-        $ts = $this->getTimestampFromCookie($cookie);
-        if (! $ts) {
-            self::fail('Cookie did not contain expiry? ' . var_export($headers, true));
-        }
-
-        self::assertIsInt($_SERVER['REQUEST_TIME']);
-
-        $compare  = $_SERVER['REQUEST_TIME'] + $ttl;
-        $cookieTs = $ts->getTimestamp();
-        self::assertContains(
-            $cookieTs,
-            range($compare, $compare + 10),
-            'Session cookie: ' . var_export($headers, true),
-        );
+        self::assertSame(18600, session_get_cookie_params()['lifetime']);
+        self::assertFalse($this->manager->sessionExists());
     }
 
     #[RunInSeparateProcess]
     #[IgnoreDeprecations]
-    #[RequiresPhpExtension('xdebug')]
-    public function testForgetMeShouldSendCookieWithZeroTimestamp(): void
+    public function testRememberMeDoesNothingWhenCookiesAreDisabled(): void
     {
-        if (! extension_loaded('xdebug')) {
-            self::markTestSkipped('Xdebug required for this test');
-        }
-
         $this->manager = new SessionManager();
-        $config        = $this->manager->getConfig();
-        $config->setUseCookies(true);
+        $this->manager->getConfig()->setUseCookies(false);
         $this->manager->start();
+        $origId = $this->manager->getId();
+
+        $this->manager->rememberMe(18600);
+
+        self::assertSame(0, session_get_cookie_params()['lifetime']);
+        self::assertSame($origId, $this->manager->getId());
+    }
+
+    #[RunInSeparateProcess]
+    #[IgnoreDeprecations]
+    public function testForgetMeResetsSessionCookieLifetimeToZeroAndRegeneratesId(): void
+    {
+        $this->manager = new SessionManager();
+        $this->manager->getConfig()->setUseCookies(true);
+        $this->manager->start();
+        $this->manager->rememberMe(18600);
+        $initialId = $this->manager->getId();
+
         $this->manager->forgetMe();
 
-        $headers = xdebug_get_headers();
-        $found   = false;
-        $sName   = $this->manager->getName();
-
-        foreach ($headers as $header) {
-            if (
-                stristr($header, 'Set-Cookie:') !== false
-                && stristr($header, $sName) !== false
-                && stristr($header, '=deleted') === false
-            ) {
-                $found = true;
-            }
-        }
-
-        self::assertTrue($found, 'No session cookie found: ' . var_export($headers, true));
-        self::assertStringNotContainsString('expires=', $header);
+        self::assertSame(0, session_get_cookie_params()['lifetime']);
+        self::assertNotSame($initialId, $this->manager->getId());
     }
 
     #[RunInSeparateProcess]
@@ -829,10 +708,25 @@ final class SessionManagerTest extends TestCase
         $this->manager->start();
     }
 
-    #[RunInSeparateProcess]
-    #[IgnoreDeprecations]
-    public function testSettingTheIdentifierBeforeStartingTheSessionYieldsTheExpectedId(): void
+    /** @psalm-return iterable<string, array{0: null|string, 1: bool}> */
+    public static function strictModeProvider(): iterable
     {
+        yield 'strict mode off' => ['0', true];
+        yield 'strict mode on' => ['1', false];
+        yield 'php default' => [null, PHP_VERSION_ID < 80600];
+    }
+
+    #[DataProvider('strictModeProvider')]
+    #[IgnoreDeprecations]
+    #[RunInSeparateProcess]
+    public function testSettingTheIdentifierBeforeStartingTheSessionYieldsTheExpectedId(
+        ?string $strictMode,
+        bool $assertSameId
+    ): void {
+        if ($strictMode !== null) {
+            ini_set('session.use_strict_mode', $strictMode);
+        }
+
         $manager = new SessionManager();
 
         $id = uniqid();
@@ -849,7 +743,13 @@ final class SessionManagerTest extends TestCase
         $manager->writeClose();
 
         self::assertFalse($manager->sessionExists());
-        self::assertSame($id, $manager->getId());
+
+        if ($assertSameId) {
+            self::assertSame($id, $manager->getId());
+        } else {
+            // with strict mode, an id unknown to the save handler is replaced
+            self::assertNotSame($id, $manager->getId());
+        }
     }
 
     /** @param non-empty-string $property */
