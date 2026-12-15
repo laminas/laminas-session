@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<files psalm-version="6.21.4@72023213487628df0bc5b2e02d68cbac614b7ef5">
+<files psalm-version="6.21.5@50b1ef4fdac7d0a092a1fcea2e46bf4974b932bf">
   <file src="src/AbstractContainer.php">
     <DocblockTypeContradiction>
       <code><![CDATA[(null === $key)
@@ -1129,13 +1129,6 @@
       <code><![CDATA[setSidLength]]></code>
       <code><![CDATA[setSidLength]]></code>
     </DeprecatedMethod>
-    <InternalProperty>
-      <code><![CDATA[$this->config::$phpinfo]]></code>
-      <code><![CDATA[$this->config::$phpinfo]]></code>
-      <code><![CDATA[$this->config::$phpinfo]]></code>
-      <code><![CDATA[$this->config::$sessionModuleName]]></code>
-      <code><![CDATA[$this->config::$sessionModuleName]]></code>
-    </InternalProperty>
     <InvalidArgument>
       <code><![CDATA[$handler]]></code>
       <code><![CDATA[$saveHandler]]></code>
@@ -1942,8 +1935,8 @@
     <DeprecatedMethod>
       <code><![CDATA[getData]]></code>
     </DeprecatedMethod>
-    <NoInterfaceProperties>
+    <UndefinedPropertyFetch>
       <code><![CDATA[$validator::$isValidCallCount]]></code>
-    </NoInterfaceProperties>
+    </UndefinedPropertyFetch>
   </file>
 </files>
