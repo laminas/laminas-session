@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Object-oriented interface to PHP sessions and storage."> 
+
+    
+    
+        
+    
+    <meta name="docsearch:version" content="3.0.0,latest">
+    <meta name="docsearch:language" content="en">
+    <meta name="docsearch:component" content="laminas-session">
+
+    <link rel="canonical" href="https://docs.laminas.dev/laminas-session/v3/migration/v2-to-v3/">
+    <link rel="shortcut icon" href="https://docs.laminas.dev/img/trademark-laminas-foundation-rgb.svg">
+
+    <title>Migration from Version 2 to 3 - laminas-session - Laminas Docs</title>
+
+    <link rel="stylesheet" href="https://docs.laminas.dev/css/styles.css">
+    
+</head>
+<body id="page-top" class="components" data-spy="scroll" data-target=".toc" data-offset="20">
+
+    
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container">
+        
+        <a class="logo-link navbar-brand" href="https://getlaminas.org/" data-tooltip data-placement="bottom" title="Go to the Laminas homepage">
+            <img src="https://docs.laminas.dev/img/laminas-foundation-white.svg" height="28" alt="Laminas">
+        </a>
+        <a class="navbar-title" href="https://docs.laminas.dev/" data-tooltip data-placement="bottom" title="Go to the Laminas Documentation">
+            Documentation
+        </a>
+
+        
+        <button type="button" class="navbar-toggler" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarSupportedContent">
+
+            
+            <ul class="navbar-nav ml-auto">
+                <li class="nav-item">
+                    <div class="dropdown sub-project-selector">
+                        <a class="dropdown-toggle nav-link" data-toggle="dropdown" aria-expanded="false">
+                            All Docs
+                        </a>
+                        <div class="dropdown-menu" aria-labelledby="dropdownMenuButton">
+                            <a href="https://docs.mezzio.dev/" class="dropdown-item">
+                                <div class="row align-items-center">
+                                    <div class="col-md-4 col-sm-12">
+                                        <img src="https://docs.laminas.dev/img/mezzio-logo.svg">
+                                    </div>
+                                    <div class="col-md-8 col-sm-12">
+                                        <strong>Mezzio</strong><br>
+                                        PSR-15 Middleware in Minutes
+                                    </div>
+                                </div>
+                            </a>
+                            <a href="https://docs.laminas.dev/components/" class="dropdown-item">
+                                <div class="row align-items-center">
+                                    <div class="col-md-4 col-sm-12">
+                                        <img src="https://docs.laminas.dev/img/laminas-components-rgb.svg">
+                                    </div>
+                                    <div class="col-md-8 col-sm-12">
+                                        <strong>Components</strong><br>
+                                        Components for Enterprise Applications
+                                    </div>
+                                </div>
+                            </a>
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item dropdown-item--secondardy" href="https://docs.laminas.dev/migration/">
+                                <div class="row align-items-center">
+                                    <div class="col-md-8 offset-md-4 col-sm-12">
+                                        Migration to Laminas
+                                    </div>
+                                </div>
+                            </a>
+                            <a class="dropdown-item dropdown-item--secondardy" href="https://docs.laminas.dev/tutorials/">
+                                <div class="row align-items-center">
+                                    <div class="col-md-8 offset-md-4 col-sm-12">
+                                        Tutorials
+                                    </div>
+                                </div>
+                            </a>
+                            <a class="dropdown-item dropdown-item--secondardy" href="https://docs.laminas.dev/mvc">
+                                <div class="row align-items-center">
+                                    <div class="col-md-8 offset-md-4 col-sm-12">
+                                        MVC <small><em>(security-only maintenance mode)</em></small>
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+                </li>
+                <li class="nav-item">
+                    <a href="https://getlaminas.org/integrations/" class="nav-link">Integrations</a>
+                </li>
+                <li class="nav-item">
+                    <a href="https://getlaminas.org/participate" class="nav-link">Community</a>
+                </li>
+            </ul>
+
+            
+            
+                <div class="d-block d-sm-none">
+                    
+    <div class="subnavigation hidden-print">
+        <h4 class="subnavigation__title">
+            <a href="../../..">
+                
+                
+    laminas-session
+
+            </a>
+        </h4>
+
+        <h5 class="subnavigation__subtitle">Table of Contents</h5>
+
+        <ul class="subnavigation__list">
+            
+
+                
+                
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../installation/" class="subnavigation__link">Installation</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../config/" class="subnavigation__link">Session Config</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../container/" class="subnavigation__link">Session Container</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../manager/" class="subnavigation__link">Session Manager</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../save-handler/" class="subnavigation__link">Session Save Handlers</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../storage/" class="subnavigation__link">Session Storage</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item">
+        <span class="subnavigation__headline">Validators</span>
+        <ul class="subnavigation__list">
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/introduction/" class="subnavigation__link">Introduction</a>
+    </li>
+
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/id/" class="subnavigation__link">Session Id</a>
+    </li>
+
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/httpuseragent/" class="subnavigation__link">Http User Agent</a>
+    </li>
+
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/remoteaddr/" class="subnavigation__link">Remote Address</a>
+    </li>
+
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/csrf/" class="subnavigation__link">CSRF Validator</a>
+    </li>
+
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/writing-custom-validators/" class="subnavigation__link">Writing Custom Validators</a>
+    </li>
+
+            
+        </ul>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item">
+        <span class="subnavigation__headline">Migration</span>
+        <ul class="subnavigation__list">
+            
+                
+    <li class="subnavigation__list-item subnavigation__list-item--active">
+        <a href="./" class="subnavigation__link">Migration from Version 2 to 3</a>
+    </li>
+
+            
+        </ul>
+    </li>
+
+                    
+                
+            
+
+                
+                
+
+                    
+                    
+                
+            
+        </ul>
+    </div>
+
+                </div>
+            
+
+            
+            <div class="d-block d-sm-none">
+                <div class="component-selector">
+    
+    <h5 class="component-selector__subtitle">Find documentation…</h5>
+    <select class="form-control component-selector__control">
+        <option value="/">Overview</option>
+        <optgroup label="Components"></optgroup>
+    </select>
+</div>
+            </div>
+        </div>
+    </div>
+</nav>
+
+    
+    <header class="header">
+    <div class="container">
+        <div class="row">
+
+            
+            <div class="col-8">
+                <h1 class="header__title">
+                    Components
+
+                    
+                        <small class="header__subtitle">
+                            
+                            
+    laminas-session
+
+                        </small>
+                    
+                </h1>
+            </div>
+
+            
+            <div class="col-4 text-right">
+                
+                    
+<div class="version-selector">
+    <div class="btn-group">
+        <button type="button" class="btn dropdown-toggle" data-toggle="dropdown" data-display="static" aria-haspopup="true" aria-expanded="false" id="version-selector-dropdown">
+            
+                v3
+            
+        </button>
+        <div class="dropdown-menu dropdown-menu-right dropdown-menu-lg-left" aria-labelledby="version-selector-dropdown">
+            
+                
+                    <a href="../../installation/" class="dropdown-item active">
+                        
+                            v3 (latest)
+                        
+                    </a>
+                
+            
+                
+                    <a href="../../../v2/installation/" class="dropdown-item">
+                        
+                            v2
+                        
+                    </a>
+                
+            
+        </div>
+    </div>
+</div>
+
+
+                    <a href="#" class="header__link header__link--search" data-toggle="modal" data-target="#mkdocs_search_modal" title="Open search">
+                        <i class="bi bi-search"></i> Search
+                    </a>
+                    <a href="https://github.com/laminas/laminas-session" class="header__link header__link--github" title="Go to repository of laminas-session">
+                        <i class="bi-github"></i> GitHub
+                    </a>
+                
+            </div>
+        </div>
+    </div>
+</header>
+
+    
+    <div class="container">
+        <div class="row">
+            <div class="col-md-9 col-sm-12 content" role="main">
+                
+                
+                    
+    
+
+    
+    
+        <div class="toc">
+            <h6 class="toc__headline">On this page</h6>
+            <ul class="toc__list">
+                
+                    <li class="toc__entry">
+                        <a href="#new-features" class="toc__link nav-link">New Features</a>
+                    </li>
+                
+                    <li class="toc__entry">
+                        <a href="#signature-and-behaviour-changes" class="toc__link nav-link">Signature and Behaviour Changes</a>
+                    </li>
+                
+                    <li class="toc__entry">
+                        <a href="#removed-features" class="toc__link nav-link">Removed Features</a>
+                    </li>
+                
+            </ul>
+        </div>
+    
+
+                
+
+                
+                    <nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        
+            <li class="breadcrumb-item"><a href="https://docs.laminas.dev/">Overview</a></li>
+            <li class="breadcrumb-item"><a href="https://docs.laminas.dev/components/">Components</a></li>
+
+            
+                <li class="breadcrumb-item">
+                    <a href="../../..">
+                        
+    laminas-session
+
+                    </a>
+                </li>
+
+                
+                    
+                        
+                        
+                    
+                
+                    
+                        
+                        
+                            <li class="breadcrumb-item">Migration</li>
+                        
+                    
+                
+
+                <li class="breadcrumb-item active" aria-current="page">Migration from Version 2 to 3</li>
+            
+        
+    </ol>
+</nav>
+
+
+
+
+
+
+    
+    
+        <h2 class="chapter__headline">Migration</h2>
+    
+
+    <h1 id="migration-from-version-2-to-3">Migration from Version 2 to 3</h1>
+<p><code>laminas-session</code> introduces a number of backward incompatible changes that might affect your application.
+This document details those changes and provides suggestions on how to update your application to work with version 3.</p>
+<h2 id="new-features">New Features</h2>
+<h3 id="service-manager-v4-support">Service Manager v4 Support</h3>
+<p>Laminas Session now supports <a href="https://docs.laminas.dev/laminas-servicemanager/">Service Manager v4</a>.
+This will restrict installation of <code>laminas-session</code> in projects that have other dependencies still constrained to version 3.x of service manager, such as version 2.x of <code>laminas-captcha</code>.</p>
+<p>To facilitate this change, the <code>laminas/laminas-validator</code> dependency has also been bumped to the 3.x major version.
+As such, any custom code using version 2.x of <code>laminas/laminas-validator</code> will have to be verified and updated if necessary.</p>
+<h3 id="environment-data-object">Environment Data Object</h3>
+<p>A new <code>Environment</code> final class has been added to replace the internal usage of the <code>$_SERVER</code> superglobal across the validator classes.
+An <code>Environment</code> object can be instantiated by passing the relevant data to its constructor, or it can be statically created using the <code>Environment::fromGlobals()</code> method.</p>
+<h3 id="codebase-updated">Codebase Updated</h3>
+<p>Raised the PHP language level up to the minimum supported version across the codebase, by adding native PHP 8.1 features
+as well as native types where needed.</p>
+<h2 id="signature-and-behaviour-changes">Signature and Behaviour Changes</h2>
+<p>Note that the changes made for version 3 makes <code>laminas-session</code> incompatible with use in <code>laminas-mvc</code> applications.</p>
+<h3 id="sessionmanager-changes">SessionManager Changes</h3>
+<p>In addition to general PHP 8.2 syntax changes, the <code>SessionManager</code> class has been updated to make use of the new validator structure.</p>
+<p>The <code>SessionManager</code> no longer makes use of <code>ValidatorChain</code> in order to build the list of validators, with this feature
+being handled directly by the <code>SessionManager</code>'s <code>isValid</code> method. Any requested validator is to be added to the <code>SessionManager</code>
+config file (see the updated <a href="../../manager/">config format</a>).</p>
+<p>The validation flow in version 3.0.x requires an initial <code>Environment</code> object with all properties set to be saved in the storage metadata under the <code>environment</code> key,
+to be used by all validators in the chain as the <code>initial</code> object passed to their <code>validate</code> method.</p>
+<p>This initial <code>Environment</code> object is set in the <code>isValid</code> method of <code>SessionManager</code>, being generated by the newly added <code>environmentFactory</code>.
+It will be the object against which all <code>current</code> data objects will be compared to within the different validators.</p>
+<p>In addition to these changes, there are several other important modifications:</p>
+<ol>
+<li>The <code>Laminas\Session\SessionManager</code> class is now marked as <code>final</code>, so it can no longer be extended.</li>
+<li>The <code>setId()</code> method now only accepts <code>string</code> type instead of the previous <code>int|string</code> union type.</li>
+<li>Options like <code>send_expire_cookie</code>, <code>clear_storage</code> and <code>preserve_storage</code> could be set during construction and will be used in <code>destroy()</code> and <code>start()</code> method calls if the parameter will be passed as null.</li>
+<li>All validator types are strictly defined as <code>class-string&lt;ValidatorInterface&gt;</code>.</li>
+<li>The implementation of the <code>sessionExists()</code> method has been simplified and no longer uses the PHP constant <code>SID</code> because this is <a href="https://wiki.php.net/rfc/deprecations_php_8_4#constant_sid">deprecated since PHP 8.4</a>.</li>
+<li>The <code>isValid</code> method no longer returns a boolean value, with validation failures throwing <code>SessionValidationFailedException</code>.</li>
+</ol>
+<div class="admonition note">
+<p class="admonition-title">Logical change</p>
+</div>
+<p>Due to this implementation change, <code>sessionExists()</code> will now return <code>false</code> after <code>session_close()</code> has been called, whereas in version 2 it would return <code>true</code>.</p>
+<p>The following properties have been removed:</p>
+<ul>
+<li><code>defaultDestroyOptions</code></li>
+<li><code>defaultOptions</code></li>
+<li><code>options</code></li>
+<li><code>validatorChain</code></li>
+</ul>
+<p>The following methods have been removed:</p>
+<ul>
+<li><code>initializeValidatorChain</code></li>
+<li><code>setValidatorChain</code></li>
+<li><code>getValidatorChain</code></li>
+</ul>
+<h3 id="native-types-for-managerinterface">Native Types for <code>ManagerInterface</code></h3>
+<p>Starting from version 3.0, the <code>ManagerInterface</code> now uses native PHP 8 type hints for all its methods.</p>
+<p>If you have custom classes implementing <code>ManagerInterface</code>, you'll need to update your method signatures to match the new interface.</p>
+<h3 id="cache-save-handler">Cache Save Handler</h3>
+<p>Because <code>laminas/laminas-cache</code> was replaced with <code>psr/simple-cache</code>, the <code>Cache</code> save handler has been updated.
+The class has been made <code>final</code>, with the following properties removed:</p>
+<ul>
+<li><code>sessionSavePath</code></li>
+<li><code>sessionName</code></li>
+</ul>
+<p>The following methods have also been removed:</p>
+<ul>
+<li><code>setCacheStorage</code></li>
+<li><code>getCacheStorage</code></li>
+<li><code>getCacheStorge</code></li>
+</ul>
+<p>To make sure all session IDs received are compliant with the PSR-16 specification for cache keys,
+<code>laminas-session</code> will hash received keys for the internal cache keys.</p>
+<p>Because of this hashing, keep in mind that sessions stored in cache before this update will become unreachable.</p>
+<p>As the PSR spec defines <code>CacheException</code> and <code>InvalidArgumentException</code> for any implementing library,
+two new exception classes have been introduced to catch PSR cache exceptions and rethrow them in the package's own namespace:</p>
+<ul>
+<li><code>SimpleCacheException</code></li>
+<li><code>SimpleCacheInvalidArgumentException</code></li>
+</ul>
+<p>Going forward, you may move <code>laminas/laminas-cache</code> to your application's direct requirements to keep using it,
+or find a PSR-16 implementation in the <code>psr/simple-cache-implementation</code> virtual repository or <a href="https://getlaminas.org/integrations/">Laminas Integrations Page</a>.</p>
+<h3 id="validatorinterface-changes">ValidatorInterface changes</h3>
+<p>Starting from version 3.0 the <code>ValidatorInterface</code> now only specifies a <code>validate</code> method, with mandatory
+<code>Environment</code> objects representing the initial and current states to be used by the validators.</p>
+<p>The classes implementing <code>ValidatorInterface</code> have all been updated to match the new <code>ValidatorInterface</code> structure:</p>
+<ul>
+<li><code>HttpUserAgent</code></li>
+<li><code>Id</code></li>
+<li><code>RemoteAddr</code></li>
+</ul>
+<blockquote>
+<p>Note that the <a href="../../validators/csrf/">Csrf</a> validator keeps its original usage, not implementing <code>ValidatorInterface</code>, and is not affected by this change.</p>
+</blockquote>
+<p>The following methods were removed from the interface, as well as from any implementing class:</p>
+<ul>
+<li><code>isValid</code></li>
+<li><code>getData</code></li>
+<li><code>getName</code></li>
+</ul>
+<h3 id="final-validator-classes">Final Validator Classes</h3>
+<p>All validator classes included in <code>laminas-session</code> are now defined as <code>final</code>, as validators were not designed for inheritance.
+Making the validators final prevents inheritance misuse and reduces the backward compatibility surface area that we need to maintain.</p>
+<p>If you make use of custom validators extending any of the shipped validators you will have to refactor them.</p>
+<h3 id="csrf-changes">Csrf Changes</h3>
+<p>In addition to the general PHP 8.2 syntax updates, the <code>Csrf</code> validator has been changed
+to set all required properties in the constructor despite not implementing the shipped <code>ValidatorInterface</code>.</p>
+<blockquote>
+<p>The constructor accepts an associative array of <a href="../../validators/csrf/#supported-options">documented options</a>.</p>
+</blockquote>
+<p>In consequence, the following public getters and setters have been dropped in version 3.0:</p>
+<ul>
+<li><code>setName</code></li>
+<li><code>getName</code></li>
+<li><code>setSession</code></li>
+<li><code>getSession</code></li>
+<li><code>setSalt</code></li>
+<li><code>getSalt</code></li>
+<li><code>setTimeout</code></li>
+<li><code>getTimeout</code></li>
+</ul>
+<h3 id="httpuseragent-changes">HttpUserAgent Changes</h3>
+<p>The <code>data</code> property has been removed, alongside its getter:</p>
+<ul>
+<li><code>getData</code></li>
+</ul>
+<p>The <code>__construct</code> method has also been removed.</p>
+<p>As the validator now follows the structure required by <code>Laminas\Session\ValidatorInterface</code>,
+the new <code>validate</code> method makes use of the <code>userAgent</code> property of the <code>$current</code> <code>Environment</code> object it receives for the validation process.</p>
+<h3 id="id-changes">Id Changes</h3>
+<p>The <code>Id</code> validator now uses native PHP 8.2 type hints for all its methods.
+The <code>id</code> property has been removed, alongside its getter:</p>
+<ul>
+<li><code>getData</code></li>
+</ul>
+<p>The <code>__construct</code> method has also been removed.</p>
+<p>As the validator now follows the structure required by <code>Laminas\Session\ValidatorInterface</code>,
+the new <code>validate</code> method makes use of the <code>sessionId</code> property of the <code>$current</code> <code>Environment</code> object it receives for the validation process.</p>
+<h3 id="remoteaddr-changes">RemoteAddr Changes</h3>
+<p>In addition to the new <code>ValidatorInterface</code> changes and general PHP 8.2 syntax changes, because of the removal of <code>laminas/laminas-http</code>
+the <code>RemoteAddr</code> validator has also been updated to get the user's IP address itself using the new public <code>getIpAddress</code> method.</p>
+<p>The following properties have been removed:</p>
+<ul>
+<li><code>data</code></li>
+<li><code>useProxy</code></li>
+<li><code>trustedProxies</code></li>
+<li><code>proxyHeader</code></li>
+</ul>
+<p>Their getters and setters have also been removed:</p>
+<ul>
+<li><code>getData</code></li>
+<li><code>setUseProxy</code></li>
+<li><code>getUseProxy</code></li>
+<li><code>setTrustedProxies</code></li>
+<li><code>setProxyHeader</code></li>
+</ul>
+<p>The validator uses the <code>remoteAddr</code> and <code>forwardedFor</code> properties of the <code>Environment</code> object to handle validation.</p>
+<p>The constructor's signature has changed and now only accepts an associative array of <a href="../../validators/remoteaddr/#supported-options">documented options</a>.</p>
+<h3 id="invokable-factories">Invokable factories</h3>
+<p>Due to the update to <code>laminas/laminas-servicemanager 4</code>, all factory classes implementing <code>Laminas\ServiceManager\Factory\FactoryInterface</code>
+are now forced to be invokable classes:</p>
+<ul>
+<li><code>ContainerAbstractServiceFactory</code></li>
+<li><code>SessionConfigFactory</code></li>
+<li><code>SessionManagerFactory</code></li>
+<li><code>StorageFactory</code></li>
+</ul>
+<p>The <code>createService()</code> method implemented in each of these factories has been removed.</p>
+<p>In addition to these changes, all of these classes have been made <code>final</code>, and as such are no longer available to be extended.</p>
+<h3 id="configprovider-changes">ConfigProvider Changes</h3>
+<p>Starting from version 3.0, the <code>ConfigProvider</code> is set as <code>final</code>.</p>
+<h2 id="removed-features">Removed Features</h2>
+<h3 id="laminaslaminas-cache-removal"><code>laminas/laminas-cache</code> Removal</h3>
+<p>The <code>laminas/laminas-cache</code> dependency has been dropped in starting from version 3.0.
+A decision was taken to require external cache adapters to adhere to <a href="https://www.php-fig.org/psr/psr-16/">PSR-16</a>,
+and as such, this dependency was replaced with <code>psr/simple-cache</code>.</p>
+<h3 id="laminaslaminas-db-removal"><code>laminas/laminas-db</code> Removal</h3>
+<p>Starting from version 3.0 the <code>laminas/laminas-db</code> dependency has been removed.
+In consequence, the following classes, based on this package, have also been removed:</p>
+<ul>
+<li><code>Laminas\Session\SaveHandler\DbTableGateway</code></li>
+<li><code>Laminas\Session\SaveHandler\DbTableGatewayOptions</code></li>
+</ul>
+<p>All test files for these classes have also been removed.</p>
+<p>Any custom code based on them will require you to implement
+replacements yourself by creating classes that implement <code>Laminas\Session\SaveHandler\SaveHandlerInterface</code>
+as per <a href="../../save-handler/">the custom save handler documentation</a>,
+with <code>options</code> classes for them if the save handlers are configurable.</p>
+<p>Alternatively, <a href="https://github.com/axleus/laminas-db">axleus/laminas-db</a> is an up to date,
+actively maintained fork of <code>laminas/laminas-db</code> which plans to adopt the save handler.</p>
+<h3 id="laminaslaminas-http-removal"><code>laminas/laminas-http</code> Removal</h3>
+<p>The <code>laminas/laminas-http</code> dependency was only used in the <code>RemoteAddr</code> validator to get the user's IP address.
+This functionality has been moved directly to the validator, allowing for the package to be removed, in the interest of a smaller dependency tree.</p>
+<p>Make sure to explicitly require this package if your custom code is making use of it.</p>
+<h3 id="laminaslaminas-stdlib-removal"><code>laminas/laminas-stdlib</code> Removal</h3>
+<p>Starting from version 3.0, the <code>laminas/laminas-stdlib</code> dependency has been dropped, with its usage being replaced with native PHP alternatives.</p>
+<h3 id="laminaslaminas-eventmanager-removal"><code>laminas/laminas-eventmanager</code> Removal</h3>
+<p>Starting from version 3.0, the <code>laminas/laminas-eventmanager</code> dependency has been dropped as validation flow no longer requires it.</p>
+<h3 id="mongodb-removal"><code>MongoDB</code> Removal</h3>
+<p>MongoDB support has been completely removed in version 3.0, notably the following classes no longer exist:</p>
+<ul>
+<li><code>Laminas\Session\SaveHandler\MongoDB</code></li>
+<li><code>Laminas\Session\SaveHandler\MongoDBOptions</code></li>
+</ul>
+<p>All test files for these classes have also been removed.</p>
+<p>If you require MongoDB support in your application, you will need to implement that support yourself
+by creating a class that implements <code>Laminas\Session\SaveHandler\SaveHandlerInterface</code> as per <a href="../../save-handler/">the custom save handler documentation</a>.</p>
+<h3 id="validatorchain-removal">ValidatorChain Removal</h3>
+<p>As of version 3.0, the <code>ValidatorChain</code> class has been removed, as building the validator list was moved to the <code>SessionManager</code> itself.</p>
+<h3 id="module-removal">Module Removal</h3>
+<p>As usage in <code>laminas-mvc</code> applications is no longer supported, the <code>Module</code> class has been removed, alongside its tests.</p>
+<h3 id="legacy-deprecated-classes-removal">Legacy Deprecated Classes Removal</h3>
+<p>The following classes previously marked as deprecated and left for backward compatibility have now been removed:</p>
+<ul>
+<li><code>autoload-dev/ReturnTypeWillChange</code></li>
+<li><code>AbstractValidatorChain</code></li>
+<li><code>AbstractValidatorChainEM3</code></li>
+<li><code>ValidatorChainTrait</code></li>
+<li><code>src/compatibility/autoload.php</code></li>
+</ul>
+<p>Alongside them, any attached test classes have also been removed.</p>
+
+
+
+
+    <nav>
+    <ul class="page-nav hidden-print">
+
+        
+        <li class="page-nav__item">
+            
+                <a rel="prev" class="page-nav__link page-nav__link--prev" href="../../validators/writing-custom-validators/">
+                    <small class="page-nav__label">Previous</small>
+                    <i class="bi bi-arrow-left"></i>
+                    Writing Custom Validators
+                </a>
+            
+        </li>
+
+        
+        <li class="page-nav__item">
+            
+                <a rel="next" class="page-nav__link page-nav__link--next" href="../../../v2/installation/">
+                    <small class="page-nav__label">Next</small>
+                    Installation
+                    <i class="bi bi-arrow-right"></i>
+                </a>
+            
+        </li>
+    </ul>
+</nav>
+
+
+
+                
+            </div>
+            <div class="col-md-3 col-sm-12 sidebar">
+                <div class="donation-banner">
+    <a href="https://getlaminas.org/support/">
+        <h2>Donate</h2>
+        <p>Support Laminas Developers Directly</p>
+        <img src="https://getlaminas.org/images/lfx-crowdfunding.svg" alt="Linux Foundation Crowdfunding">
+    </a>
+</div>
+
+                
+                    <div class="component-selector">
+    
+    <h5 class="component-selector__subtitle">Find documentation…</h5>
+    <select class="form-control component-selector__control">
+        <option value="/">Overview</option>
+        <optgroup label="Components"></optgroup>
+    </select>
+</div>
+                    
+    <div class="subnavigation hidden-print">
+        <h4 class="subnavigation__title">
+            <a href="../../..">
+                
+                
+    laminas-session
+
+            </a>
+        </h4>
+
+        <h5 class="subnavigation__subtitle">Table of Contents</h5>
+
+        <ul class="subnavigation__list">
+            
+
+                
+                
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../installation/" class="subnavigation__link">Installation</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../config/" class="subnavigation__link">Session Config</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../container/" class="subnavigation__link">Session Container</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../manager/" class="subnavigation__link">Session Manager</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../save-handler/" class="subnavigation__link">Session Save Handlers</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item ">
+        <a href="../../storage/" class="subnavigation__link">Session Storage</a>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item">
+        <span class="subnavigation__headline">Validators</span>
+        <ul class="subnavigation__list">
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/introduction/" class="subnavigation__link">Introduction</a>
+    </li>
+
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/id/" class="subnavigation__link">Session Id</a>
+    </li>
+
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/httpuseragent/" class="subnavigation__link">Http User Agent</a>
+    </li>
+
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/remoteaddr/" class="subnavigation__link">Remote Address</a>
+    </li>
+
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/csrf/" class="subnavigation__link">CSRF Validator</a>
+    </li>
+
+            
+                
+    <li class="subnavigation__list-item ">
+        <a href="../../validators/writing-custom-validators/" class="subnavigation__link">Writing Custom Validators</a>
+    </li>
+
+            
+        </ul>
+    </li>
+
+                    
+                        
+    <li class="subnavigation__list-item">
+        <span class="subnavigation__headline">Migration</span>
+        <ul class="subnavigation__list">
+            
+                
+    <li class="subnavigation__list-item subnavigation__list-item--active">
+        <a href="./" class="subnavigation__link">Migration from Version 2 to 3</a>
+    </li>
+
+            
+        </ul>
+    </li>
+
+                    
+                
+            
+
+                
+                
+
+                    
+                    
+                
+            
+        </ul>
+    </div>
+
+                    
+                
+            </div>
+        </div>
+    </div>
+
+    
+    <footer class="footer">
+    <div class="container">
+
+        
+        <div class="row">
+            <div class="col-md-12 text-center">
+                <a class="footer__button" href="#page-top"><i class="bi bi-arrow-up-square" aria-hidden="true"></i></a>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col">
+                <h5 class="text-white">Laminas – The Linux Foundation's only PHP project</h5>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-8">
+                <ul>
+                    <li>Mezzio <a href="https://docs.mezzio.dev/">PSR-15 middleware in minutes</a></li>
+                    <li>Laminas Components <a href="https://docs.laminas.dev/components">Enterprise-ready PHP components</a></li>
+                    <li>Maintenance Overview <a href="https://getlaminas.org/packages-maintenance-status/">Current maintenance status of Laminas &amp; Mezzio packages</a></li>
+                    <li>Laminas Integrations <a href="https://getlaminas.org/integrations/">List of packages using Laminas & Mezzio components</a></li>
+                </ul>
+            </div>
+            <div class="col-md-4">
+                <p>
+                    Open-source tooling provided by<br>
+                    <a href="https://jb.gg/OpenSourceSupport" title="JetBrains">
+                        <img src="https://getlaminas.org/images/jetbrains-mono-white.png" alt="JetBrains logo" style="height: 1.5em;">
+                    </a>
+                </p>
+             </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-12">
+                <div class="row">
+
+                    
+                    <div class="col-md-4">
+                        <h5 class="footer__headline text-white">Support</h5>
+                        <ul class="support__list">
+                            <li class="support__list-item">
+                                <a href="https://discourse.laminas.dev" class="support__link" title="Forum"><i class="bi-chat-text-fill"></i><span class="visually-hidden">Laminas &amp; Mezzio Forum</span></a>
+                            </li>
+                            <li class="support__list-item">
+                                <a href="https://laminas.dev/chat" class="support__link" title="Chat"><i class="bi-slack"></i><span class="visually-hidden">Laminas Community Slack</span></a>
+                            </li>
+                            <li class="support__list-item">
+                                <a href="https://github.com/laminas" class="support__link" title="Github"><i class="bi-github"></i><span class="visually-hidden">Laminas GitHub Organisation Page</span></a>
+                            </li>
+                            <li class="support__list-item">
+                                <a href="https://phpc.social/@getlaminas" class="support__link" title="Mastodon"><i class="bi-mastodon"></i><span class="visually-hidden">Laminas on Mastodon</span></a>
+                            </li>
+                            <li class="support__list-item">
+                                <a href="https://getlaminas.org/blog/rss.xml" class="support__link" title="Blog feed"><i class="bi-rss"></i><span class="visually-hidden">Blog article RSS Feed</span></a>
+                            </li>
+                            <li class="support__list-item">
+                                <a href="https://getlaminas.org/security/feed" class="support__link" title="Security feed">
+                                    <i class="bi-rss-fill"></i>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+
+                    
+                    <div class="col-md-4">
+                        <h5 class="footer__headline text-white">License</h5>
+                        <p>
+                            Code licensed under <a
+                                href="https://github.com/laminas/laminas-session/blob/-/LICENSE.md">BSD 3-Clause</a>.
+                        </p>
+                    </div>
+
+                    
+                    <div class="col-md-4">
+                        <h5 class="footer__headline text-white">Copyright</h5>
+                        <p>
+                            <!--Built with love by the Laminas team with the help of our
+                            <a href="https://github.com/laminas/laminas-session/graphs/contributors">contributors</a>.<br>-->
+                            &copy; 2026 <a href="https://getlaminas.org/">Laminas Project</a> a Series of LF Projects, LLC.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</footer>
+
+    <script>
+        let base_url = '../../..',
+            project  = "components",
+            siteName = 'laminas-session';
+    </script>
+    <script src="https://docs.laminas.dev/js/scripts.js"></script>
+    
+        <script src="../../../search/main.js"></script>
+    
+
+    
+    <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="Search Modal" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Search</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                    <span class="sr-only">Close</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form role="form">
+                    <div class="form-group">
+                        <input type="text" class="form-control" placeholder="Search in laminas-session" id="mkdocs-search-query">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results"></div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+
+
+</html>

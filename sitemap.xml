@@ -56,4 +56,56 @@
          <loc>https://docs.laminas.dev/laminas-session/v2/validators/writing-custom-validators/</loc>
          <lastmod>2026-12-15</lastmod>
     </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/config/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/container/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/installation/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/manager/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/save-handler/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/storage/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/migration/v2-to-v3/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/validators/csrf/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/validators/httpuseragent/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/validators/id/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/validators/introduction/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/validators/remoteaddr/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.laminas.dev/laminas-session/v3/validators/writing-custom-validators/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
 </urlset>
